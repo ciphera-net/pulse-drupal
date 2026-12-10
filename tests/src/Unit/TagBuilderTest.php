@@ -154,4 +154,103 @@ class TagBuilderTest extends UnitTestCase {
     $this->assertSame('https://js.ciphera.net/script.js', TagBuilder::SCRIPT_URL);
   }
 
+  /**
+   * An https origin is accepted, with one trailing slash dropped.
+   */
+  public function testNormalizeServerAcceptsAnHttpsOrigin() {
+    $this->assertSame('https://analytics.example.com', TagBuilder::normalizeServer('https://analytics.example.com'));
+    $this->assertSame('https://analytics.example.com', TagBuilder::normalizeServer('https://analytics.example.com/'));
+    $this->assertSame('https://analytics.example.com:8443', TagBuilder::normalizeServer('  HTTPS://Analytics.Example.COM:8443/  '));
+    $this->assertSame('https://192.168.1.10', TagBuilder::normalizeServer('https://192.168.1.10'));
+    $this->assertSame('https://localhost:8443', TagBuilder::normalizeServer('https://localhost:8443'));
+  }
+
+  /**
+   * An empty setting means Pulse Cloud.
+   */
+  public function testNormalizeServerTreatsEmptyAsPulseCloud() {
+    $this->assertSame('', TagBuilder::normalizeServer(''));
+    $this->assertSame('', TagBuilder::normalizeServer('   '));
+  }
+
+  /**
+   * Anything but an https origin is refused.
+   */
+  public function testNormalizeServerRefusesAnythingButAnHttpsOrigin() {
+    $refused = [
+      'http://analytics.example.com',
+      'analytics.example.com',
+      'ftp://analytics.example.com',
+      'https://',
+      'https://analytics.example.com/pulse',
+      'https://analytics.example.com//',
+      'https://analytics.example.com/?a=1',
+      'https://analytics.example.com?a=1',
+      'https://analytics.example.com#top',
+      'https://user@analytics.example.com',
+      'https://analytics.example.com:',
+      'https://analytics.example.com:0',
+      'https://analytics.example.com:65536',
+      'https://-bad.example.com',
+      'https://analytics..example.com',
+      'https://[::1]',
+      'https://analytics.example.com" onload="x',
+      'https://analytics example.com',
+    ];
+    foreach ($refused as $value) {
+      $this->assertNull(TagBuilder::normalizeServer($value), $value);
+    }
+  }
+
+  /**
+   * An empty server leaves the tag exactly as it was before the setting.
+   */
+  public function testAnEmptyServerLeavesTheTagAsItWas() {
+    $this->assertSame(TagBuilder::buildHeadTags('example.com'), TagBuilder::buildHeadTags('example.com', '', ''));
+    $this->assertSame(TagBuilder::buildHeadTags(''), TagBuilder::buildHeadTags('', '', '  '));
+    $this->assertSame(
+      TagBuilder::buildHeadTags('example.com', 'https://proxy.example.com'),
+      TagBuilder::buildHeadTags('example.com', 'https://proxy.example.com', '')
+    );
+  }
+
+  /**
+   * A self-hosted server serves the script and receives the events.
+   */
+  public function testSelfHostedServerServesTheScriptAndReceivesTheEvents() {
+    $tags = TagBuilder::buildHeadTags('example.com', '', 'https://analytics.example.com/');
+    $this->assertCount(1, $tags);
+    $this->assertSame('pulse_analytics_tracker', $tags[0][1]);
+    $this->assertSame(
+      [
+        'defer' => TRUE,
+        'data-domain' => 'example.com',
+        'data-api' => 'https://analytics.example.com',
+        'src' => 'https://analytics.example.com/script.js',
+      ],
+      $tags[0][0]['#attributes']
+    );
+  }
+
+  /**
+   * With a self-hosted server set, the events go to that server.
+   */
+  public function testServerTakesPrecedenceOverCustomApiOrigin() {
+    $tags = TagBuilder::buildHeadTags('example.com', 'https://proxy.example.com', 'https://analytics.example.com');
+    $this->assertSame('https://analytics.example.com', $tags[0][0]['#attributes']['data-api']);
+    $this->assertSame('https://analytics.example.com/script.js', $tags[0][0]['#attributes']['src']);
+  }
+
+  /**
+   * A server address that is not an https origin adds no tag at all.
+   *
+   * Only an imported or hand-edited configuration can hold one, because the
+   * settings form refuses it. Sending the visits to Pulse Cloud instead would
+   * send them somewhere the site owner did not choose.
+   */
+  public function testAnInvalidServerAddsNoTag() {
+    $this->assertSame([], TagBuilder::buildHeadTags('example.com', '', 'http://analytics.example.com'));
+    $this->assertSame([], TagBuilder::buildHeadTags('example.com', '', 'https://analytics.example.com/pulse'));
+  }
+
 }

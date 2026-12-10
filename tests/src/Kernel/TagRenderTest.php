@@ -147,6 +147,67 @@ class TagRenderTest extends KernelTestBase {
   }
 
   /**
+   * An empty self-hosted server renders the tag byte for byte as before.
+   */
+  public function testAnEmptyServerRendersTheTagByteForByte() {
+    $this->assertSame(
+      '<script defer data-domain="example.com" src="https://js.ciphera.net/script.js"></script>',
+      $this->renderTags(TagBuilder::buildHeadTags('example.com', '', ''))
+    );
+    $this->assertSame(
+      '<script defer data-domain="example.com" data-api="https://proxy.example.com" src="https://js.ciphera.net/script.js"></script>',
+      $this->renderTags(TagBuilder::buildHeadTags('example.com', 'https://proxy.example.com/', ''))
+    );
+  }
+
+  /**
+   * A self-hosted server serves the script and receives the events.
+   */
+  public function testEmitsTheSelfHostedTag() {
+    $this->assertSame(
+      '<script defer data-domain="example.com" data-api="https://analytics.example.com" src="https://analytics.example.com/script.js"></script>',
+      $this->renderTags(TagBuilder::buildHeadTags('example.com', '', 'https://analytics.example.com/'))
+    );
+  }
+
+  /**
+   * The hook reads the self-hosted server from the configuration.
+   */
+  public function testHookUsesTheConfiguredServer() {
+    $this->config('pulse_analytics.settings')
+      ->set('domain', 'example.com')
+      ->set('server', 'https://analytics.example.com')
+      ->save();
+
+    $attachments = [];
+    pulse_analytics_page_attachments($attachments);
+
+    $this->assertCount(1, $attachments['#attached']['html_head']);
+    $attributes = $attachments['#attached']['html_head'][0][0]['#attributes'];
+    $this->assertSame('https://analytics.example.com/script.js', $attributes['src']);
+    $this->assertSame('https://analytics.example.com', $attributes['data-api']);
+  }
+
+  /**
+   * A stored server that is not an https origin attaches no tag.
+   *
+   * The cache tag stays, so the pages carry the tag again as soon as the
+   * setting is corrected.
+   */
+  public function testHookAttachesNoTagForAnInvalidStoredServer() {
+    $this->config('pulse_analytics.settings')
+      ->set('domain', 'example.com')
+      ->set('server', 'http://analytics.example.com')
+      ->save();
+
+    $attachments = [];
+    pulse_analytics_page_attachments($attachments);
+
+    $this->assertContains('config:pulse_analytics.settings', $attachments['#cache']['tags']);
+    $this->assertEmpty($attachments['#attached']['html_head'] ?? []);
+  }
+
+  /**
    * An empty domain is a working install, not a disabled one.
    */
   public function testHookStillAttachesWithNoDomainConfigured() {

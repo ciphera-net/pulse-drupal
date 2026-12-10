@@ -383,6 +383,11 @@ Both supported core branches, against real installs, PHP 8.5.10:
 | **11.4.6** (PHPUnit 11.5.56) | clean | `[OK] No errors` | **OK, 21 tests, 49 assertions** |
 | **10.6.16** (PHPUnit 9.6) | clean | `[OK] No errors` | **OK, 21 tests, 49 assertions** ¹ |
 
+Re-run 10-12-2026 with the "Self-hosted server" setting, on PHP 8.5.12: **11.4.14**
+(PHPUnit 11.5.58) and **10.6.23** (PHPUnit 9.6.39), phpcs clean, phpstan `[OK] No errors`,
+and **OK, 38 tests, 118 assertions** on both. The Drupal 10 leg still exits non-zero for
+the reason in footnote 1.
+
 ¹ ⚠️ **The Drupal 10 leg exits non-zero on this machine, and it is not this
 module.** Drupal 10 on PHP 8.5 trips `PDO::sqliteCreateFunction() is deprecated
 since 8.5` inside **core's own SQLite driver**, 120 times, and core's

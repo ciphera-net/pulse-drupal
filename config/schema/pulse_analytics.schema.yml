@@ -15,3 +15,6 @@ pulse_analytics.settings:
     track_admin:
       type: boolean
       label: 'Also track administration pages'
+    server:
+      type: uri
+      label: 'Self-hosted server'

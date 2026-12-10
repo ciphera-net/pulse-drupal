@@ -35,6 +35,7 @@ when the site answers on several.
 | Domain | empty | The domain this site is registered under in Pulse. Empty means auto-detect. |
 | Also track administration pages | off | Administration pages are not the site's audience, and counting them inflates every number on the dashboard. |
 | Custom API origin | empty | Route events through your own proxy origin. Enter the origin only, without a path. |
+| Self-hosted server | empty | Leave this empty to use Pulse Cloud. If you run Pulse Community Edition, enter your server's address, such as `https://analytics.example.com`. |
 
 Scroll depth, outbound links, file downloads, and clicks, copies and form submits are each switched on or off in
 your site's settings in Pulse (Settings → General). The tag stays the same, so there is nothing to change here.
@@ -58,6 +59,28 @@ A kernel test pins this, so it cannot quietly stop being true.
 **A mistyped domain is rejected at the settings form.** An analytics install
 that reports nothing while looking fine is the worst outcome this module can
 produce, so it is worth an error message.
+
+## Pulse Community Edition
+
+Pulse Community Edition is the version of Pulse you run on your own server. To
+send this site's visits there, enter the server's address in **Self-hosted
+server**, for example `https://analytics.example.com`. The tag then loads the
+script from your server and sends the events back to it:
+
+```html
+<script defer data-domain="example.com" data-api="https://analytics.example.com" src="https://analytics.example.com/script.js"></script>
+```
+
+Leave the setting empty to use Pulse Cloud. The tag is then exactly what it was
+before this setting existed.
+
+The address must start with `https://` and may end in a port. The settings form
+refuses a path, a query or anything else after the host name. With a server
+set, the module ignores the custom API origin, because your server receives the
+events. If an imported configuration holds an address the form would refuse,
+the module adds no tag at all, so the visits never go to Pulse Cloud instead. A
+Content-Security-Policy needs your server's address in `script-src` and
+`connect-src`.
 
 ## Why not a library
 
