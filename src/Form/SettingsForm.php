@@ -59,6 +59,16 @@ class SettingsForm extends ConfigFormBase {
       '#description' => $this->t('If you route events through your own proxy, enter its origin here, for example <code>https://example.com</code>. Enter the origin only, without a path, because the tracker adds its own. Leave this empty if you have not set up a proxy.'),
     ];
 
+    $form['server'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Self-hosted server'),
+      '#default_value' => $config->get('server'),
+      '#description' => $this->t("Leave this empty to use Pulse Cloud. If you run Pulse Community Edition, enter your server's address, such as https://analytics.example.com."),
+      // "https://" (8), the longest hostname (253) and ":65535" (6). The
+      // default of 128 would cut a long address off without a word.
+      '#maxlength' => 267,
+    ];
+
     return parent::buildForm($form, $form_state);
   }
 
@@ -86,6 +96,13 @@ class SettingsForm extends ConfigFormBase {
     if ($api !== '' && !preg_match('#^https?://#', $api)) {
       $form_state->setErrorByName('api', $this->t('The API origin must start with http:// or https://.'));
     }
+
+    // A server address that cannot be used would leave the site without a
+    // tag (TagBuilder::buildHeadTags() refuses to fall back to Pulse Cloud),
+    // so it is rejected here, where the site owner can still fix it.
+    if (TagBuilder::normalizeServer((string) $form_state->getValue('server')) === NULL) {
+      $form_state->setErrorByName('server', $this->t('Enter an https address such as https://analytics.example.com. Only a port may follow the host name.'));
+    }
   }
 
   /**
@@ -101,6 +118,9 @@ class SettingsForm extends ConfigFormBase {
       ->set('domain', $domain === '' ? '' : TagBuilder::normalizeDomain($domain))
       ->set('track_admin', (bool) $form_state->getValue('track_admin'))
       ->set('api', rtrim(trim((string) $form_state->getValue('api')), '/'))
+      // validateForm() has already refused an address normalizeServer()
+      // cannot read, so this is '' or a clean origin.
+      ->set('server', (string) TagBuilder::normalizeServer((string) $form_state->getValue('server')))
       ->save();
 
     parent::submitForm($form, $form_state);

@@ -41,3 +41,16 @@ function pulse_analytics_update_10102() {
     ->clear('companion')
     ->save(TRUE);
 }
+
+/**
+ * Add the empty "Self-hosted server" setting.
+ *
+ * Empty means Pulse Cloud, which is what every site used before this setting
+ * existed, so the tag on existing sites does not change.
+ */
+function pulse_analytics_update_10103() {
+  $config = \Drupal::configFactory()->getEditable('pulse_analytics.settings');
+  if ($config->get('server') === NULL) {
+    $config->set('server', '')->save();
+  }
+}
